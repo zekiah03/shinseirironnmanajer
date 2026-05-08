@@ -15,17 +15,17 @@ export default async function SetlistsPage() {
 
   const [songsRes, setlistsRes, eventsRes] = await Promise.all([
     supabase
-      .from("songs")
+      .from("bm_songs")
       .select("id, title, artist, duration_seconds, song_key, bpm")
       .eq("band_id", bandId)
       .order("title"),
     supabase
-      .from("setlists")
-      .select("id, name, event_id, created_at, events(title, starts_at)")
+      .from("bm_setlists")
+      .select("id, name, event_id, created_at, bm_events(title, starts_at)")
       .eq("band_id", bandId)
       .order("created_at", { ascending: false }),
     supabase
-      .from("events")
+      .from("bm_events")
       .select("id, title, starts_at")
       .eq("band_id", bandId)
       .order("starts_at", { ascending: false }),
@@ -63,7 +63,7 @@ export default async function SetlistsPage() {
         {setlistsRes.data && setlistsRes.data.length > 0 ? (
           <ul className="space-y-2">
             {setlistsRes.data.map((s) => {
-              const ev = s.events as unknown as { title: string; starts_at: string } | null;
+              const ev = (s as unknown as { bm_events: { title: string; starts_at: string } | null }).bm_events;
               return (
                 <li key={s.id} className="card flex items-center justify-between">
                   <Link href={`/setlists/${s.id}`} className="min-w-0 flex-1">

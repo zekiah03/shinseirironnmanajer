@@ -17,20 +17,20 @@ export async function acceptInviteAction(formData: FormData) {
 
   const admin = createAdminClient();
   const { data: invite } = await admin
-    .from("invitations")
+    .from("bm_invitations")
     .select("id, email, band_id, role, accepted_at")
     .eq("token", token)
     .maybeSingle();
 
   if (!invite || invite.accepted_at) redirect("/dashboard");
 
-  await admin.from("profiles").upsert({
+  await admin.from("bm_profiles").upsert({
     id: user.id,
     display_name,
     instrument,
   });
 
-  await admin.from("memberships").upsert(
+  await admin.from("bm_memberships").upsert(
     {
       band_id: invite.band_id,
       user_id: user.id,
@@ -40,7 +40,7 @@ export async function acceptInviteAction(formData: FormData) {
   );
 
   await admin
-    .from("invitations")
+    .from("bm_invitations")
     .update({ accepted_at: new Date().toISOString() })
     .eq("id", invite.id);
 

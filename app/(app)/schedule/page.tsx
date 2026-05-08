@@ -9,14 +9,14 @@ export default async function SchedulePage() {
   const now = new Date().toISOString();
 
   const { data: upcoming } = await supabase
-    .from("events")
+    .from("bm_events")
     .select("id, title, kind, starts_at, ends_at, location")
     .eq("band_id", bandId)
     .gte("starts_at", now)
     .order("starts_at");
 
   const { data: past } = await supabase
-    .from("events")
+    .from("bm_events")
     .select("id, title, kind, starts_at, location")
     .eq("band_id", bandId)
     .lt("starts_at", now)
@@ -24,7 +24,7 @@ export default async function SchedulePage() {
     .limit(10);
 
   const { data: attendance } = await supabase
-    .from("attendance")
+    .from("bm_attendance")
     .select("event_id, user_id, status");
 
   const summary = new Map<string, Record<string, number>>();

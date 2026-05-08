@@ -1,50 +1,44 @@
--- Band Manager schema
--- Run this in the Supabase SQL editor when setting up a new project.
+-- Band Manager schema (prefixed with bm_ to avoid conflicts with other apps)
 
--- Extensions ------------------------------------------------------------
 create extension if not exists "pgcrypto";
 
--- Profiles --------------------------------------------------------------
-create table if not exists public.profiles (
+-- Tables ----------------------------------------------------------------
+create table if not exists public.bm_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
   instrument text,
   created_at timestamptz not null default now()
 );
 
--- Bands -----------------------------------------------------------------
-create table if not exists public.bands (
+create table if not exists public.bm_bands (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   created_at timestamptz not null default now()
 );
 
--- Memberships -----------------------------------------------------------
-create table if not exists public.memberships (
+create table if not exists public.bm_memberships (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
-  user_id uuid not null references public.profiles(id) on delete cascade,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
+  user_id uuid not null references public.bm_profiles(id) on delete cascade,
   role text not null default 'member' check (role in ('admin','member')),
   created_at timestamptz not null default now(),
   unique (band_id, user_id)
 );
 
--- Invitations -----------------------------------------------------------
-create table if not exists public.invitations (
+create table if not exists public.bm_invitations (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
   email text not null,
   token text unique not null default encode(gen_random_bytes(24),'hex'),
   role text not null default 'member',
-  invited_by uuid references public.profiles(id),
+  invited_by uuid references public.bm_profiles(id),
   accepted_at timestamptz,
   created_at timestamptz not null default now()
 );
 
--- Events / schedule -----------------------------------------------------
-create table if not exists public.events (
+create table if not exists public.bm_events (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
   title text not null,
   kind text not null default 'rehearsal'
     check (kind in ('rehearsal','live','recording','meeting','other')),
@@ -52,14 +46,14 @@ create table if not exists public.events (
   ends_at timestamptz,
   location text,
   notes text,
-  created_by uuid references public.profiles(id),
+  created_by uuid references public.bm_profiles(id),
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.attendance (
+create table if not exists public.bm_attendance (
   id uuid primary key default gen_random_uuid(),
-  event_id uuid not null references public.events(id) on delete cascade,
-  user_id uuid not null references public.profiles(id) on delete cascade,
+  event_id uuid not null references public.bm_events(id) on delete cascade,
+  user_id uuid not null references public.bm_profiles(id) on delete cascade,
   status text not null default 'pending'
     check (status in ('yes','no','maybe','pending')),
   note text,
@@ -67,38 +61,35 @@ create table if not exists public.attendance (
   unique (event_id, user_id)
 );
 
--- Money -----------------------------------------------------------------
-create table if not exists public.transactions (
+create table if not exists public.bm_transactions (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
   occurred_on date not null default current_date,
   kind text not null check (kind in ('income','expense')),
   category text,
   description text,
   amount numeric(12,2) not null check (amount >= 0),
-  paid_by uuid references public.profiles(id),
+  paid_by uuid references public.bm_profiles(id),
   split_among uuid[] not null default '{}',
-  created_by uuid references public.profiles(id),
+  created_by uuid references public.bm_profiles(id),
   created_at timestamptz not null default now()
 );
 
--- Tasks -----------------------------------------------------------------
-create table if not exists public.tasks (
+create table if not exists public.bm_tasks (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
   title text not null,
   description text,
-  assignee_id uuid references public.profiles(id),
+  assignee_id uuid references public.bm_profiles(id),
   due_date date,
   status text not null default 'todo' check (status in ('todo','doing','done')),
-  created_by uuid references public.profiles(id),
+  created_by uuid references public.bm_profiles(id),
   created_at timestamptz not null default now()
 );
 
--- Songs / setlists ------------------------------------------------------
-create table if not exists public.songs (
+create table if not exists public.bm_songs (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
   title text not null,
   artist text,
   duration_seconds int,
@@ -108,158 +99,160 @@ create table if not exists public.songs (
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.setlists (
+create table if not exists public.bm_setlists (
   id uuid primary key default gen_random_uuid(),
-  band_id uuid not null references public.bands(id) on delete cascade,
-  event_id uuid references public.events(id) on delete set null,
+  band_id uuid not null references public.bm_bands(id) on delete cascade,
+  event_id uuid references public.bm_events(id) on delete set null,
   name text not null,
   notes text,
   created_at timestamptz not null default now()
 );
 
-create table if not exists public.setlist_songs (
+create table if not exists public.bm_setlist_songs (
   id uuid primary key default gen_random_uuid(),
-  setlist_id uuid not null references public.setlists(id) on delete cascade,
-  song_id uuid not null references public.songs(id) on delete cascade,
+  setlist_id uuid not null references public.bm_setlists(id) on delete cascade,
+  song_id uuid not null references public.bm_songs(id) on delete cascade,
   position int not null,
   unique (setlist_id, position)
 );
 
--- Helper: is current user a member of band? -----------------------------
-create or replace function public.is_band_member(b uuid)
+-- Helper functions ------------------------------------------------------
+create or replace function public.bm_is_band_member(b uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (
-    select 1 from public.memberships
+    select 1 from public.bm_memberships
     where band_id = b and user_id = auth.uid()
   );
 $$;
 
-create or replace function public.is_band_admin(b uuid)
+create or replace function public.bm_is_band_admin(b uuid)
 returns boolean
 language sql stable security definer set search_path = public
 as $$
   select exists (
-    select 1 from public.memberships
+    select 1 from public.bm_memberships
     where band_id = b and user_id = auth.uid() and role = 'admin'
   );
 $$;
 
 -- Row Level Security ---------------------------------------------------
-alter table public.profiles enable row level security;
-alter table public.bands enable row level security;
-alter table public.memberships enable row level security;
-alter table public.invitations enable row level security;
-alter table public.events enable row level security;
-alter table public.attendance enable row level security;
-alter table public.transactions enable row level security;
-alter table public.tasks enable row level security;
-alter table public.songs enable row level security;
-alter table public.setlists enable row level security;
-alter table public.setlist_songs enable row level security;
+alter table public.bm_profiles enable row level security;
+alter table public.bm_bands enable row level security;
+alter table public.bm_memberships enable row level security;
+alter table public.bm_invitations enable row level security;
+alter table public.bm_events enable row level security;
+alter table public.bm_attendance enable row level security;
+alter table public.bm_transactions enable row level security;
+alter table public.bm_tasks enable row level security;
+alter table public.bm_songs enable row level security;
+alter table public.bm_setlists enable row level security;
+alter table public.bm_setlist_songs enable row level security;
 
--- profiles: anyone authenticated can read profiles of band-mates; user can update own
-drop policy if exists "profiles_self_read" on public.profiles;
-create policy "profiles_self_read" on public.profiles
+-- Profiles
+drop policy if exists "bm_profiles_self_read" on public.bm_profiles;
+create policy "bm_profiles_self_read" on public.bm_profiles
   for select using (
     auth.uid() = id
     or exists (
-      select 1 from public.memberships m1
-      join public.memberships m2 on m1.band_id = m2.band_id
-      where m1.user_id = auth.uid() and m2.user_id = profiles.id
+      select 1 from public.bm_memberships m1
+      join public.bm_memberships m2 on m1.band_id = m2.band_id
+      where m1.user_id = auth.uid() and m2.user_id = bm_profiles.id
     )
   );
-drop policy if exists "profiles_self_upsert" on public.profiles;
-create policy "profiles_self_upsert" on public.profiles
+drop policy if exists "bm_profiles_self_insert" on public.bm_profiles;
+create policy "bm_profiles_self_insert" on public.bm_profiles
   for insert with check (auth.uid() = id);
-drop policy if exists "profiles_self_update" on public.profiles;
-create policy "profiles_self_update" on public.profiles
+drop policy if exists "bm_profiles_self_update" on public.bm_profiles;
+create policy "bm_profiles_self_update" on public.bm_profiles
   for update using (auth.uid() = id);
 
--- bands: members can read; admins can update
-drop policy if exists "bands_member_read" on public.bands;
-create policy "bands_member_read" on public.bands
-  for select using (public.is_band_member(id));
-drop policy if exists "bands_admin_update" on public.bands;
-create policy "bands_admin_update" on public.bands
-  for update using (public.is_band_admin(id));
+-- Bands
+drop policy if exists "bm_bands_member_read" on public.bm_bands;
+create policy "bm_bands_member_read" on public.bm_bands
+  for select using (public.bm_is_band_member(id));
+drop policy if exists "bm_bands_admin_update" on public.bm_bands;
+create policy "bm_bands_admin_update" on public.bm_bands
+  for update using (public.bm_is_band_admin(id));
+drop policy if exists "bm_bands_self_insert" on public.bm_bands;
+create policy "bm_bands_self_insert" on public.bm_bands
+  for insert with check (auth.uid() is not null);
 
--- memberships: members can read membership rows for bands they belong to
-drop policy if exists "memberships_read" on public.memberships;
-create policy "memberships_read" on public.memberships
-  for select using (public.is_band_member(band_id));
-drop policy if exists "memberships_self_insert" on public.memberships;
-create policy "memberships_self_insert" on public.memberships
+-- Memberships
+drop policy if exists "bm_memberships_read" on public.bm_memberships;
+create policy "bm_memberships_read" on public.bm_memberships
+  for select using (public.bm_is_band_member(band_id));
+drop policy if exists "bm_memberships_self_insert" on public.bm_memberships;
+create policy "bm_memberships_self_insert" on public.bm_memberships
   for insert with check (auth.uid() = user_id);
-drop policy if exists "memberships_admin_delete" on public.memberships;
-create policy "memberships_admin_delete" on public.memberships
-  for delete using (public.is_band_admin(band_id));
+drop policy if exists "bm_memberships_admin_delete" on public.bm_memberships;
+create policy "bm_memberships_admin_delete" on public.bm_memberships
+  for delete using (public.bm_is_band_admin(band_id));
 
--- invitations: admins manage; everyone can look up their own by token via RPC (handled in code)
-drop policy if exists "invitations_admin_all" on public.invitations;
-create policy "invitations_admin_all" on public.invitations
-  for all using (public.is_band_admin(band_id))
-  with check (public.is_band_admin(band_id));
+-- Invitations
+drop policy if exists "bm_invitations_admin_all" on public.bm_invitations;
+create policy "bm_invitations_admin_all" on public.bm_invitations
+  for all using (public.bm_is_band_admin(band_id))
+  with check (public.bm_is_band_admin(band_id));
 
--- generic helper to make a "members can do everything within their band" policy
--- events
-drop policy if exists "events_member_all" on public.events;
-create policy "events_member_all" on public.events
-  for all using (public.is_band_member(band_id))
-  with check (public.is_band_member(band_id));
+-- Events
+drop policy if exists "bm_events_member_all" on public.bm_events;
+create policy "bm_events_member_all" on public.bm_events
+  for all using (public.bm_is_band_member(band_id))
+  with check (public.bm_is_band_member(band_id));
 
--- attendance: any band member can read and write their own row
-drop policy if exists "attendance_member_read" on public.attendance;
-create policy "attendance_member_read" on public.attendance
+-- Attendance
+drop policy if exists "bm_attendance_member_read" on public.bm_attendance;
+create policy "bm_attendance_member_read" on public.bm_attendance
   for select using (
     exists (
-      select 1 from public.events e
-      where e.id = attendance.event_id and public.is_band_member(e.band_id)
+      select 1 from public.bm_events e
+      where e.id = bm_attendance.event_id and public.bm_is_band_member(e.band_id)
     )
   );
-drop policy if exists "attendance_self_write" on public.attendance;
-create policy "attendance_self_write" on public.attendance
+drop policy if exists "bm_attendance_self_insert" on public.bm_attendance;
+create policy "bm_attendance_self_insert" on public.bm_attendance
   for insert with check (auth.uid() = user_id);
-drop policy if exists "attendance_self_update" on public.attendance;
-create policy "attendance_self_update" on public.attendance
+drop policy if exists "bm_attendance_self_update" on public.bm_attendance;
+create policy "bm_attendance_self_update" on public.bm_attendance
   for update using (auth.uid() = user_id);
-drop policy if exists "attendance_self_delete" on public.attendance;
-create policy "attendance_self_delete" on public.attendance
+drop policy if exists "bm_attendance_self_delete" on public.bm_attendance;
+create policy "bm_attendance_self_delete" on public.bm_attendance
   for delete using (auth.uid() = user_id);
 
--- transactions / tasks / songs / setlists: any band member can read & write
-drop policy if exists "transactions_member_all" on public.transactions;
-create policy "transactions_member_all" on public.transactions
-  for all using (public.is_band_member(band_id))
-  with check (public.is_band_member(band_id));
+-- Transactions / Tasks / Songs / Setlists
+drop policy if exists "bm_transactions_member_all" on public.bm_transactions;
+create policy "bm_transactions_member_all" on public.bm_transactions
+  for all using (public.bm_is_band_member(band_id))
+  with check (public.bm_is_band_member(band_id));
 
-drop policy if exists "tasks_member_all" on public.tasks;
-create policy "tasks_member_all" on public.tasks
-  for all using (public.is_band_member(band_id))
-  with check (public.is_band_member(band_id));
+drop policy if exists "bm_tasks_member_all" on public.bm_tasks;
+create policy "bm_tasks_member_all" on public.bm_tasks
+  for all using (public.bm_is_band_member(band_id))
+  with check (public.bm_is_band_member(band_id));
 
-drop policy if exists "songs_member_all" on public.songs;
-create policy "songs_member_all" on public.songs
-  for all using (public.is_band_member(band_id))
-  with check (public.is_band_member(band_id));
+drop policy if exists "bm_songs_member_all" on public.bm_songs;
+create policy "bm_songs_member_all" on public.bm_songs
+  for all using (public.bm_is_band_member(band_id))
+  with check (public.bm_is_band_member(band_id));
 
-drop policy if exists "setlists_member_all" on public.setlists;
-create policy "setlists_member_all" on public.setlists
-  for all using (public.is_band_member(band_id))
-  with check (public.is_band_member(band_id));
+drop policy if exists "bm_setlists_member_all" on public.bm_setlists;
+create policy "bm_setlists_member_all" on public.bm_setlists
+  for all using (public.bm_is_band_member(band_id))
+  with check (public.bm_is_band_member(band_id));
 
-drop policy if exists "setlist_songs_member_all" on public.setlist_songs;
-create policy "setlist_songs_member_all" on public.setlist_songs
+drop policy if exists "bm_setlist_songs_member_all" on public.bm_setlist_songs;
+create policy "bm_setlist_songs_member_all" on public.bm_setlist_songs
   for all using (
     exists (
-      select 1 from public.setlists s
-      where s.id = setlist_songs.setlist_id and public.is_band_member(s.band_id)
+      select 1 from public.bm_setlists s
+      where s.id = bm_setlist_songs.setlist_id and public.bm_is_band_member(s.band_id)
     )
   )
   with check (
     exists (
-      select 1 from public.setlists s
-      where s.id = setlist_songs.setlist_id and public.is_band_member(s.band_id)
+      select 1 from public.bm_setlists s
+      where s.id = bm_setlist_songs.setlist_id and public.bm_is_band_member(s.band_id)
     )
   );

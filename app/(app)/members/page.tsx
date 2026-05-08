@@ -7,7 +7,7 @@ export default async function MembersPage() {
   const members = await getBandMembers(bandId);
 
   const { data: invites } = await supabase
-    .from("invitations")
+    .from("bm_invitations")
     .select("id, email, token, accepted_at, role, created_at")
     .eq("band_id", bandId)
     .is("accepted_at", null)

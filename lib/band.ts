@@ -21,14 +21,14 @@ export async function getCurrentBand() {
   const { supabase, user } = await requireUser();
 
   const { data: profile } = await supabase
-    .from("profiles")
+    .from("bm_profiles")
     .select("id, display_name, instrument")
     .eq("id", user.id)
     .maybeSingle();
 
   const { data: memberships } = await supabase
-    .from("memberships")
-    .select("band_id, role, bands(id, name)")
+    .from("bm_memberships")
+    .select("band_id, role, bm_bands(id, name)")
     .eq("user_id", user.id);
 
   return { supabase, user, profile, memberships: memberships ?? [] };
@@ -42,9 +42,9 @@ export async function requireBand() {
   const raw = ctx.memberships[0] as unknown as {
     band_id: string;
     role: "admin" | "member";
-    bands: { id: string; name: string } | { id: string; name: string }[];
+    bm_bands: { id: string; name: string } | { id: string; name: string }[];
   };
-  const band = Array.isArray(raw.bands) ? raw.bands[0] : raw.bands;
+  const band = Array.isArray(raw.bm_bands) ? raw.bm_bands[0] : raw.bm_bands;
   return {
     ...ctx,
     band,
@@ -56,13 +56,13 @@ export async function requireBand() {
 export async function getBandMembers(bandId: string): Promise<Member[]> {
   const { supabase } = await requireUser();
   const { data } = await supabase
-    .from("memberships")
-    .select("user_id, role, profiles(display_name, instrument)")
+    .from("bm_memberships")
+    .select("user_id, role, bm_profiles(display_name, instrument)")
     .eq("band_id", bandId);
 
   return (
     data?.map((m) => {
-      const p = m.profiles as unknown as { display_name: string; instrument: string | null } | null;
+      const p = (m as unknown as { bm_profiles: { display_name: string; instrument: string | null } | null }).bm_profiles;
       return {
         user_id: m.user_id as string,
         role: m.role as "admin" | "member",

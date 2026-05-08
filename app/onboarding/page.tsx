@@ -10,13 +10,13 @@ export default async function OnboardingPage() {
   if (!user) redirect("/login");
 
   const { data: profile } = await supabase
-    .from("profiles")
+    .from("bm_profiles")
     .select("id")
     .eq("id", user.id)
     .maybeSingle();
 
   const { data: memberships } = await supabase
-    .from("memberships")
+    .from("bm_memberships")
     .select("band_id")
     .eq("user_id", user.id);
 

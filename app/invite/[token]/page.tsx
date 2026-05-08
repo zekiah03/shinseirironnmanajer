@@ -12,8 +12,8 @@ export default async function InvitePage({
   const { token } = await params;
   const admin = createAdminClient();
   const { data: invite } = await admin
-    .from("invitations")
-    .select("id, email, accepted_at, band_id, bands(name)")
+    .from("bm_invitations")
+    .select("id, email, accepted_at, band_id, bm_bands(name)")
     .eq("token", token)
     .maybeSingle();
 
@@ -32,7 +32,7 @@ export default async function InvitePage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const band = invite.bands as unknown as { name: string } | null;
+  const band = (invite as unknown as { bm_bands: { name: string } | null }).bm_bands;
 
   if (!user) {
     return (

@@ -51,7 +51,7 @@ export default async function MoneyPage() {
   const members = await getBandMembers(bandId);
 
   const { data: txs } = await supabase
-    .from("transactions")
+    .from("bm_transactions")
     .select("*")
     .eq("band_id", bandId)
     .order("occurred_on", { ascending: false })

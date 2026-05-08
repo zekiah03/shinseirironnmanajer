@@ -14,7 +14,7 @@ export async function createSong(formData: FormData) {
   const { supabase, bandId } = await requireBand();
   const title = String(formData.get("title") ?? "").trim();
   if (!title) return;
-  await supabase.from("songs").insert({
+  await supabase.from("bm_songs").insert({
     band_id: bandId,
     title,
     artist: String(formData.get("artist") ?? "").trim() || null,
@@ -30,7 +30,7 @@ export async function deleteSong(formData: FormData) {
   const { supabase, bandId } = await requireBand();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await supabase.from("songs").delete().eq("id", id).eq("band_id", bandId);
+  await supabase.from("bm_songs").delete().eq("id", id).eq("band_id", bandId);
   revalidatePath("/setlists");
 }
 
@@ -39,7 +39,7 @@ export async function createSetlist(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const event_id = String(formData.get("event_id") ?? "") || null;
   if (!name) return;
-  await supabase.from("setlists").insert({
+  await supabase.from("bm_setlists").insert({
     band_id: bandId,
     name,
     event_id,
@@ -51,7 +51,7 @@ export async function deleteSetlist(formData: FormData) {
   const { supabase, bandId } = await requireBand();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await supabase.from("setlists").delete().eq("id", id).eq("band_id", bandId);
+  await supabase.from("bm_setlists").delete().eq("id", id).eq("band_id", bandId);
   revalidatePath("/setlists");
 }
 
@@ -63,7 +63,7 @@ export async function addSongToSetlist(formData: FormData) {
 
   // Verify the setlist belongs to this band
   const { data: sl } = await supabase
-    .from("setlists")
+    .from("bm_setlists")
     .select("id")
     .eq("id", setlist_id)
     .eq("band_id", bandId)
@@ -71,14 +71,14 @@ export async function addSongToSetlist(formData: FormData) {
   if (!sl) return;
 
   const { data: existing } = await supabase
-    .from("setlist_songs")
+    .from("bm_setlist_songs")
     .select("position")
     .eq("setlist_id", setlist_id)
     .order("position", { ascending: false })
     .limit(1);
   const next = (existing?.[0]?.position ?? 0) + 1;
 
-  await supabase.from("setlist_songs").insert({
+  await supabase.from("bm_setlist_songs").insert({
     setlist_id,
     song_id,
     position: next,
@@ -91,7 +91,7 @@ export async function removeSongFromSetlist(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const setlist_id = String(formData.get("setlist_id") ?? "");
   if (!id) return;
-  await supabase.from("setlist_songs").delete().eq("id", id);
+  await supabase.from("bm_setlist_songs").delete().eq("id", id);
   revalidatePath(`/setlists/${setlist_id}`);
 }
 
@@ -103,7 +103,7 @@ export async function moveSong(formData: FormData) {
   if (!id || !setlist_id) return;
 
   const { data: items } = await supabase
-    .from("setlist_songs")
+    .from("bm_setlist_songs")
     .select("id, position")
     .eq("setlist_id", setlist_id)
     .order("position");
@@ -117,8 +117,8 @@ export async function moveSong(formData: FormData) {
   const a = items[idx];
   const b = items[swapWith];
   // Two-step swap to avoid unique constraint conflict
-  await supabase.from("setlist_songs").update({ position: -1 }).eq("id", a.id);
-  await supabase.from("setlist_songs").update({ position: a.position }).eq("id", b.id);
-  await supabase.from("setlist_songs").update({ position: b.position }).eq("id", a.id);
+  await supabase.from("bm_setlist_songs").update({ position: -1 }).eq("id", a.id);
+  await supabase.from("bm_setlist_songs").update({ position: a.position }).eq("id", b.id);
+  await supabase.from("bm_setlist_songs").update({ position: b.position }).eq("id", a.id);
   revalidatePath(`/setlists/${setlist_id}`);
 }

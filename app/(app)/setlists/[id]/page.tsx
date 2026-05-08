@@ -23,7 +23,7 @@ export default async function SetlistDetail({
   const { supabase, bandId } = await requireBand();
 
   const { data: setlist } = await supabase
-    .from("setlists")
+    .from("bm_setlists")
     .select("id, name, notes, event_id")
     .eq("id", id)
     .eq("band_id", bandId)
@@ -32,12 +32,12 @@ export default async function SetlistDetail({
 
   const [itemsRes, songsRes] = await Promise.all([
     supabase
-      .from("setlist_songs")
-      .select("id, position, songs(id, title, artist, duration_seconds, song_key, bpm)")
+      .from("bm_setlist_songs")
+      .select("id, position, bm_songs(id, title, artist, duration_seconds, song_key, bpm)")
       .eq("setlist_id", id)
       .order("position"),
     supabase
-      .from("songs")
+      .from("bm_songs")
       .select("id, title, artist")
       .eq("band_id", bandId)
       .order("title"),
@@ -47,7 +47,7 @@ export default async function SetlistDetail({
     itemsRes.data?.map((i) => ({
       id: i.id as string,
       position: i.position as number,
-      song: i.songs as unknown as {
+      song: (i as unknown as { bm_songs: unknown }).bm_songs as {
         id: string;
         title: string;
         artist: string | null;

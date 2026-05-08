@@ -13,7 +13,7 @@ export default async function TasksPage() {
   const members = await getBandMembers(bandId);
 
   const { data: tasks } = await supabase
-    .from("tasks")
+    .from("bm_tasks")
     .select("id, title, description, assignee_id, due_date, status, created_at")
     .eq("band_id", bandId)
     .order("due_date", { ascending: true, nullsFirst: false })

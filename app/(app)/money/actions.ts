@@ -16,7 +16,7 @@ export async function createTransaction(formData: FormData) {
 
   if (!occurred_on || !Number.isFinite(amount) || amount < 0) return;
 
-  await supabase.from("transactions").insert({
+  await supabase.from("bm_transactions").insert({
     band_id: bandId,
     occurred_on,
     kind,
@@ -35,7 +35,7 @@ export async function deleteTransaction(formData: FormData) {
   const { supabase, bandId } = await requireBand();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await supabase.from("transactions").delete().eq("id", id).eq("band_id", bandId);
+  await supabase.from("bm_transactions").delete().eq("id", id).eq("band_id", bandId);
   revalidatePath("/money");
   revalidatePath("/dashboard");
 }

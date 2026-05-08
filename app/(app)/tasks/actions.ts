@@ -11,7 +11,7 @@ export async function createTask(formData: FormData) {
   const due_date = String(formData.get("due_date") ?? "") || null;
   if (!title) return;
 
-  await supabase.from("tasks").insert({
+  await supabase.from("bm_tasks").insert({
     band_id: bandId,
     title,
     description,
@@ -29,7 +29,7 @@ export async function updateTaskStatus(formData: FormData) {
   const status = String(formData.get("status") ?? "todo");
   if (!id) return;
   await supabase
-    .from("tasks")
+    .from("bm_tasks")
     .update({ status })
     .eq("id", id)
     .eq("band_id", bandId);
@@ -41,7 +41,7 @@ export async function deleteTask(formData: FormData) {
   const { supabase, bandId } = await requireBand();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await supabase.from("tasks").delete().eq("id", id).eq("band_id", bandId);
+  await supabase.from("bm_tasks").delete().eq("id", id).eq("band_id", bandId);
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
 }

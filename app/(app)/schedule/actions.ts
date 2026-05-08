@@ -20,7 +20,7 @@ export async function createEvent(formData: FormData) {
   const notes = String(formData.get("notes") ?? "").trim() || null;
   if (!title || !starts_at) return;
 
-  await supabase.from("events").insert({
+  await supabase.from("bm_events").insert({
     band_id: bandId,
     title,
     kind,
@@ -38,7 +38,7 @@ export async function deleteEvent(formData: FormData) {
   const { supabase, bandId } = await requireBand();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await supabase.from("events").delete().eq("id", id).eq("band_id", bandId);
+  await supabase.from("bm_events").delete().eq("id", id).eq("band_id", bandId);
   revalidatePath("/schedule");
   revalidatePath("/dashboard");
 }
@@ -50,7 +50,7 @@ export async function setAttendance(formData: FormData) {
   const note = String(formData.get("note") ?? "").trim() || null;
   if (!event_id) return;
 
-  await supabase.from("attendance").upsert(
+  await supabase.from("bm_attendance").upsert(
     {
       event_id,
       user_id: user.id,

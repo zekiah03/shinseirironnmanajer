@@ -13,7 +13,7 @@ export default async function EventDetail({
   const { supabase, bandId, user, role } = await requireBand();
 
   const { data: event } = await supabase
-    .from("events")
+    .from("bm_events")
     .select("*")
     .eq("id", id)
     .eq("band_id", bandId)
@@ -22,7 +22,7 @@ export default async function EventDetail({
 
   const members = await getBandMembers(bandId);
   const { data: attendance } = await supabase
-    .from("attendance")
+    .from("bm_attendance")
     .select("user_id, status, note")
     .eq("event_id", id);
 

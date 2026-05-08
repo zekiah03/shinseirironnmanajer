@@ -8,25 +8,25 @@ export default async function Dashboard() {
 
   const [eventsRes, tasksRes, txRes, attRes] = await Promise.all([
     supabase
-      .from("events")
+      .from("bm_events")
       .select("id, title, kind, starts_at, location")
       .eq("band_id", bandId)
       .gte("starts_at", now)
       .order("starts_at")
       .limit(3),
     supabase
-      .from("tasks")
+      .from("bm_tasks")
       .select("id, title, status, due_date")
       .eq("band_id", bandId)
       .neq("status", "done")
       .order("due_date", { ascending: true, nullsFirst: false })
       .limit(5),
     supabase
-      .from("transactions")
+      .from("bm_transactions")
       .select("kind, amount")
       .eq("band_id", bandId),
     supabase
-      .from("attendance")
+      .from("bm_attendance")
       .select("event_id, status")
       .eq("user_id", user.id),
   ]);

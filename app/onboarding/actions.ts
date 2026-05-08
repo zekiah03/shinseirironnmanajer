@@ -16,20 +16,20 @@ export async function onboardAction(formData: FormData) {
 
   if (!display_name || !band_name) return;
 
-  await supabase.from("profiles").upsert({
+  await supabase.from("bm_profiles").upsert({
     id: user.id,
     display_name,
     instrument,
   });
 
   const { data: band, error: bandErr } = await supabase
-    .from("bands")
+    .from("bm_bands")
     .insert({ name: band_name })
     .select("id")
     .single();
   if (bandErr || !band) throw bandErr ?? new Error("Failed to create band");
 
-  await supabase.from("memberships").insert({
+  await supabase.from("bm_memberships").insert({
     band_id: band.id,
     user_id: user.id,
     role: "admin",
