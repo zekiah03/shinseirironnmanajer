@@ -28,7 +28,7 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
       <div className="card w-full max-w-sm">
-        <h1 className="text-xl font-semibold mb-1">Band Manager</h1>
+        <h1 className="text-xl font-semibold mb-1">Band Manager 🎸</h1>
         <p className="text-muted text-sm mb-6">
           メールアドレスにログインリンクを送ります。
         </p>
